@@ -1,0 +1,833 @@
+<html>
+<head>
+<title>GameView.java</title>
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+<style type="text/css">
+.s0 { color: #00428c; font-weight: bold;}
+.s1 { color: #080808;}
+.s2 { color: #3777e6; font-weight: bold;}
+.s3 { color: #8c8c8c; font-style: italic;}
+.s4 { color: #6a84db; font-weight: bold;}
+.s5 { color: #0037a6;}
+</style>
+</head>
+<body bgcolor="#ffffff">
+<table CELLSPACING=0 CELLPADDING=5 COLS=1 WIDTH="100%" BGCOLOR="#c0c0c0" >
+<tr><td><center>
+<font face="Arial, Helvetica" color="#000000">
+GameView.java</font>
+</center></td></tr></table>
+<pre><span class="s0">package </span><span class="s1">com.example.hi;</span>
+
+<span class="s0">import </span><span class="s1">javafx.application.Application;</span>
+<span class="s0">import </span><span class="s1">javafx.scene.Scene;</span>
+<span class="s0">import </span><span class="s1">javafx.scene.canvas.Canvas;</span>
+<span class="s0">import </span><span class="s1">javafx.scene.canvas.GraphicsContext;</span>
+<span class="s0">import </span><span class="s1">javafx.scene.control.Button;</span>
+<span class="s0">import </span><span class="s1">javafx.scene.control.Label;</span>
+<span class="s0">import </span><span class="s1">javafx.scene.control.TextField;</span>
+<span class="s0">import </span><span class="s1">javafx.scene.input.MouseButton;</span>
+<span class="s0">import </span><span class="s1">javafx.scene.layout.Pane;</span>
+<span class="s0">import </span><span class="s1">javafx.scene.paint.Color;</span>
+<span class="s0">import </span><span class="s1">javafx.stage.Stage;</span>
+<span class="s0">import </span><span class="s1">java.util.ArrayList;</span>
+<span class="s0">import </span><span class="s1">java.util.Comparator;</span>
+<span class="s0">import </span><span class="s1">java.util.List;</span>
+<span class="s0">import </span><span class="s1">java.util.Random;</span>
+<span class="s0">import </span><span class="s1">javafx.geometry.VPos;</span>
+<span class="s0">import </span><span class="s1">javafx.animation.AnimationTimer;</span>
+
+<span class="s0">public class </span><span class="s1">GameView </span><span class="s0">extends </span><span class="s1">Application {</span>
+    <span class="s0">private static final int </span><span class="s1">CELLS = </span><span class="s2">20</span><span class="s1">;</span>
+    <span class="s0">private static final int </span><span class="s1">CELL_SIZE = </span><span class="s2">20</span><span class="s1">;</span>
+    <span class="s0">private </span><span class="s1">GameBoard board;</span>
+    <span class="s0">private </span><span class="s1">GameBoard.GameAI ai;</span>
+    <span class="s0">private </span><span class="s1">GraphicsContext gc;</span>
+    <span class="s0">private </span><span class="s1">TextField textField;</span>
+    <span class="s0">private boolean </span><span class="s1">isGameOver = </span><span class="s0">false</span><span class="s1">;</span>
+    <span class="s0">private static final </span><span class="s1">ThreadLocal&lt;List&lt;</span><span class="s0">int</span><span class="s1">[]&gt;&gt; winningCells = ThreadLocal.withInitial(ArrayList::</span><span class="s0">new</span><span class="s1">);</span>
+
+    <span class="s3">// Статистика производительности</span>
+    <span class="s0">private long </span><span class="s1">totalAITime = </span><span class="s2">0</span><span class="s1">;</span>
+    <span class="s0">private long </span><span class="s1">totalDrawTime = </span><span class="s2">0</span><span class="s1">;</span>
+    <span class="s0">private int </span><span class="s1">aiMoveCount = </span><span class="s2">0</span><span class="s1">;</span>
+    <span class="s0">private int </span><span class="s1">drawCount = </span><span class="s2">0</span><span class="s1">;</span>
+
+    <span class="s1">@Override</span>
+    <span class="s0">public void </span><span class="s1">start(Stage stage) {</span>
+        <span class="s1">board = </span><span class="s0">new </span><span class="s1">GameBoard(CELLS);</span>
+        <span class="s1">ai = </span><span class="s0">new </span><span class="s1">GameBoard.GameAI(board);</span>
+
+        <span class="s1">Pane mainPanel = </span><span class="s0">new </span><span class="s1">Pane();</span>
+        <span class="s0">final int </span><span class="s1">size = CELLS * CELL_SIZE;</span>
+        <span class="s1">Canvas canvas = </span><span class="s0">new </span><span class="s1">Canvas(size, size);</span>
+        <span class="s1">canvas.setLayoutX(</span><span class="s2">20</span><span class="s1">);</span>
+        <span class="s1">canvas.setLayoutY(</span><span class="s2">50</span><span class="s1">);</span>
+        <span class="s1">gc = canvas.getGraphicsContext2D();</span>
+        <span class="s1">drawGrid(gc);</span>
+
+        <span class="s1">textField = </span><span class="s0">new </span><span class="s1">TextField(</span><span class="s4">&quot;Ваш ход (Нолики)&quot;</span><span class="s1">);</span>
+        <span class="s1">textField.setLayoutX(</span><span class="s2">20</span><span class="s1">);</span>
+        <span class="s1">textField.setLayoutY(</span><span class="s2">10</span><span class="s1">);</span>
+        <span class="s1">textField.setPrefSize(</span><span class="s2">150</span><span class="s1">, </span><span class="s2">25</span><span class="s1">);</span>
+        <span class="s1">textField.setEditable(</span><span class="s0">false</span><span class="s1">);</span>
+
+        <span class="s1">Label label = </span><span class="s0">new </span><span class="s1">Label(</span><span class="s4">&quot;Крестики-Нолики 5 в ряд&quot;</span><span class="s1">);</span>
+        <span class="s1">label.setLayoutY(</span><span class="s2">10</span><span class="s1">);</span>
+        <span class="s1">label.setLayoutX(</span><span class="s2">250</span><span class="s1">);</span>
+        <span class="s1">label.setTextFill(Color.BLUE);</span>
+        <span class="s1">mainPanel.getChildren().addAll(label);</span>
+
+        <span class="s1">Button button = </span><span class="s0">new </span><span class="s1">Button(</span><span class="s4">&quot;Новая игра&quot;</span><span class="s1">);</span>
+        <span class="s1">button.setLayoutX(</span><span class="s2">340</span><span class="s1">);</span>
+        <span class="s1">button.setLayoutY(</span><span class="s2">470</span><span class="s1">);</span>
+        <span class="s1">button.setPrefSize(</span><span class="s2">75</span><span class="s1">, </span><span class="s2">25</span><span class="s1">);</span>
+        <span class="s1">button.setOnAction(_ -&gt; resetGame());</span>
+
+        <span class="s1">canvas.setOnMouseClicked(</span><span class="s0">this</span><span class="s1">::handle);</span>
+
+        <span class="s1">canvas.setOnMouseMoved(event -&gt; {</span>
+            <span class="s0">if </span><span class="s1">(isGameOver) </span><span class="s0">return</span><span class="s1">;</span>
+            <span class="s0">int </span><span class="s1">col = (</span><span class="s0">int</span><span class="s1">) (event.getX() / CELL_SIZE);</span>
+            <span class="s0">int </span><span class="s1">row = (</span><span class="s0">int</span><span class="s1">) (event.getY() / CELL_SIZE);</span>
+            <span class="s0">if </span><span class="s1">(board.isValidCoords(row, col)) {</span>
+                <span class="s1">textField.setText(</span><span class="s4">&quot;Строка: &quot; </span><span class="s1">+ row + </span><span class="s4">&quot; | Кол: &quot; </span><span class="s1">+ col + </span><span class="s4">&quot; (Ваш ход)&quot;</span><span class="s1">);</span>
+            <span class="s1">}</span>
+        <span class="s1">});</span>
+
+        <span class="s1">mainPanel.getChildren().addAll(canvas, button, textField);</span>
+        <span class="s1">stage.setScene(</span><span class="s0">new </span><span class="s1">Scene(mainPanel, </span><span class="s2">440</span><span class="s1">, </span><span class="s2">520</span><span class="s1">));</span>
+        <span class="s1">stage.setTitle(</span><span class="s4">&quot;Крестики-Нолики 5 в ряд (Модульный ИИ)&quot;</span><span class="s1">);</span>
+        <span class="s1">stage.show();</span>
+    <span class="s1">}</span>
+
+    <span class="s0">private void </span><span class="s1">drawShape(GraphicsContext gc, </span><span class="s0">int </span><span class="s1">row, </span><span class="s0">int </span><span class="s1">col, String symbol, Color color) {</span>
+        <span class="s1">gc.setFill(color);</span>
+        <span class="s1">gc.setTextAlign(javafx.scene.text.TextAlignment.CENTER);</span>
+        <span class="s1">gc.setTextBaseline(VPos.CENTER);</span>
+        <span class="s0">double </span><span class="s1">centerX = col * CELL_SIZE + CELL_SIZE / </span><span class="s2">2.0</span><span class="s1">;</span>
+        <span class="s0">double </span><span class="s1">centerY = row * CELL_SIZE + CELL_SIZE / </span><span class="s2">2.0</span><span class="s1">;</span>
+        <span class="s1">gc.fillText(symbol, centerX, centerY);</span>
+    <span class="s1">}</span>
+
+    <span class="s0">private final </span><span class="s1">String[] PLAYER_SHAPES = {</span><span class="s4">&quot;&quot;</span><span class="s1">, </span><span class="s4">&quot;X&quot;</span><span class="s1">, </span><span class="s4">&quot;O&quot;</span><span class="s1">};</span>
+
+    <span class="s0">private void </span><span class="s1">makeMove(</span><span class="s0">int </span><span class="s1">row, </span><span class="s0">int </span><span class="s1">col, </span><span class="s0">int </span><span class="s1">player) {</span>
+        <span class="s1">board.setCell(row, col, player);</span>
+        <span class="s1">String currentShape = PLAYER_SHAPES[player];</span>
+        <span class="s1">drawShape(gc, row, col, currentShape, Color.BLUE);</span>
+
+        <span class="s0">if </span><span class="s1">(board.checkWin(row, col, player)) {</span>
+            <span class="s1">textField.setText(</span><span class="s4">&quot;ПОБЕДИЛ ИГРОК № &quot; </span><span class="s1">+ player + </span><span class="s4">&quot; 🎉&quot;</span><span class="s1">);</span>
+            <span class="s1">isGameOver = </span><span class="s0">true</span><span class="s1">;</span>
+
+            <span class="s0">for </span><span class="s1">(</span><span class="s0">int</span><span class="s1">[] cell : winningCells.get()) {</span>
+                <span class="s1">clearCell(cell[</span><span class="s2">0</span><span class="s1">], cell[</span><span class="s2">1</span><span class="s1">]);</span>
+                <span class="s1">drawShape(gc, cell[</span><span class="s2">0</span><span class="s1">], cell[</span><span class="s2">1</span><span class="s1">], currentShape, Color.RED);</span>
+            <span class="s1">}</span>
+            <span class="s1">playFireworks();</span>
+        <span class="s1">}</span>
+    <span class="s1">}</span>
+
+    <span class="s0">private void </span><span class="s1">clearCell(</span><span class="s0">int </span><span class="s1">row, </span><span class="s0">int </span><span class="s1">col) {</span>
+        <span class="s1">gc.setFill(Color.WHITE);</span>
+        <span class="s1">gc.fillRect(col * CELL_SIZE + </span><span class="s2">1</span><span class="s1">, row * CELL_SIZE + </span><span class="s2">1</span><span class="s1">, CELL_SIZE - </span><span class="s2">1</span><span class="s1">, CELL_SIZE - </span><span class="s2">1</span><span class="s1">);</span>
+        <span class="s1">gc.setStroke(Color.BLACK);</span>
+        <span class="s1">gc.setLineWidth(</span><span class="s2">0.5</span><span class="s1">);</span>
+        <span class="s1">gc.strokeRect(col * CELL_SIZE + </span><span class="s2">0.5</span><span class="s1">, row * CELL_SIZE + </span><span class="s2">0.5</span><span class="s1">, CELL_SIZE, CELL_SIZE);</span>
+    <span class="s1">}</span>
+
+    <span class="s0">private void </span><span class="s1">resetGame() {</span>
+        <span class="s1">board.clear();</span>
+        <span class="s1">drawGrid(gc);</span>
+        <span class="s1">isGameOver = </span><span class="s0">false</span><span class="s1">;</span>
+        <span class="s1">textField.setText(</span><span class="s4">&quot;Ваш ход (Нолики)&quot;</span><span class="s1">);</span>
+
+        <span class="s3">// Сброс статистики</span>
+        <span class="s1">totalAITime = </span><span class="s2">0</span><span class="s1">;</span>
+        <span class="s1">totalDrawTime = </span><span class="s2">0</span><span class="s1">;</span>
+        <span class="s1">aiMoveCount = </span><span class="s2">0</span><span class="s1">;</span>
+        <span class="s1">drawCount = </span><span class="s2">0</span><span class="s1">;</span>
+        <span class="s1">System.out.println(</span><span class="s4">&quot;</span><span class="s5">\n</span><span class="s4">🔄 НОВАЯ ИГРА - Статистика сброшена</span><span class="s5">\n</span><span class="s4">&quot;</span><span class="s1">);</span>
+    <span class="s1">}</span>
+
+    <span class="s0">private void </span><span class="s1">drawGrid(GraphicsContext gc) {</span>
+        <span class="s0">double </span><span class="s1">width = gc.getCanvas().getWidth();</span>
+        <span class="s0">double </span><span class="s1">height = gc.getCanvas().getHeight();</span>
+        <span class="s1">gc.setFill(Color.WHITE);</span>
+        <span class="s1">gc.fillRect(</span><span class="s2">0</span><span class="s1">, </span><span class="s2">0</span><span class="s1">, width, height);</span>
+        <span class="s1">gc.setStroke(Color.BLACK);</span>
+        <span class="s1">gc.setLineWidth(</span><span class="s2">1.0</span><span class="s1">);</span>
+
+        <span class="s0">for </span><span class="s1">(</span><span class="s0">int </span><span class="s1">x = </span><span class="s2">0</span><span class="s1">; x &lt;= width; x += CELL_SIZE) {</span>
+            <span class="s1">gc.strokeLine(x + </span><span class="s2">0.5</span><span class="s1">, </span><span class="s2">0</span><span class="s1">, x + </span><span class="s2">0.5</span><span class="s1">, height);</span>
+        <span class="s1">}</span>
+        <span class="s0">for </span><span class="s1">(</span><span class="s0">int </span><span class="s1">y = </span><span class="s2">0</span><span class="s1">; y &lt;= height; y += CELL_SIZE) {</span>
+            <span class="s1">gc.strokeLine(</span><span class="s2">0</span><span class="s1">, y + </span><span class="s2">0.5</span><span class="s1">, width, y + </span><span class="s2">0.5</span><span class="s1">);</span>
+        <span class="s1">}</span>
+    <span class="s1">}</span>
+
+    <span class="s0">private void </span><span class="s1">handle(javafx.scene.input.MouseEvent event) {</span>
+        <span class="s0">if </span><span class="s1">(isGameOver) </span><span class="s0">return</span><span class="s1">;</span>
+        <span class="s0">int </span><span class="s1">col = (</span><span class="s0">int</span><span class="s1">) (event.getX() / CELL_SIZE);</span>
+        <span class="s0">int </span><span class="s1">row = (</span><span class="s0">int</span><span class="s1">) (event.getY() / CELL_SIZE);</span>
+
+        <span class="s0">if </span><span class="s1">(board.isValidCoords(row, col)) {</span>
+            <span class="s3">// ЛКМ: Ход игрока (Нолик = 2)</span>
+            <span class="s0">if </span><span class="s1">(event.getButton() == MouseButton.PRIMARY &amp;&amp; board.isEmpty(row, col)) {</span>
+                <span class="s0">long </span><span class="s1">drawStart = System.nanoTime();</span>
+                <span class="s1">makeMove(row, col, </span><span class="s2">2</span><span class="s1">);</span>
+                <span class="s0">long </span><span class="s1">drawTime = System.nanoTime() - drawStart;</span>
+                <span class="s1">totalDrawTime += drawTime;</span>
+                <span class="s1">drawCount++;</span>
+
+                <span class="s0">if </span><span class="s1">(!isGameOver) {</span>
+                    <span class="s3">// Сразу после игрока ходит ИИ (Крестик = 1)</span>
+                    <span class="s0">long </span><span class="s1">aiStart = System.nanoTime();</span>
+                    <span class="s0">int</span><span class="s1">[] aiMove = ai.findBestMove();</span>
+                    <span class="s0">long </span><span class="s1">aiTime = System.nanoTime() - aiStart;</span>
+                    <span class="s1">totalAITime += aiTime;</span>
+                    <span class="s1">aiMoveCount++;</span>
+
+                    <span class="s1">System.out.println(</span><span class="s4">&quot;━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━&quot;</span><span class="s1">);</span>
+                    <span class="s1">System.out.printf(</span><span class="s4">&quot;⏱️  ХОД ИИ: %.2f мс%n&quot;</span><span class="s1">, aiTime / </span><span class="s2">1_000_000.0</span><span class="s1">);</span>
+                    <span class="s1">System.out.printf(</span><span class="s4">&quot;🎨 ОТРИСОВКА ХОДА ИГРОКА: %.2f мс%n&quot;</span><span class="s1">, drawTime / </span><span class="s2">1_000_000.0</span><span class="s1">);</span>
+
+                    <span class="s0">if </span><span class="s1">(aiMove != </span><span class="s0">null</span><span class="s1">) {</span>
+                        <span class="s0">long </span><span class="s1">drawStart2 = System.nanoTime();</span>
+                        <span class="s1">makeMove(aiMove[</span><span class="s2">0</span><span class="s1">], aiMove[</span><span class="s2">1</span><span class="s1">], </span><span class="s2">1</span><span class="s1">);</span>
+                        <span class="s0">long </span><span class="s1">drawTime2 = System.nanoTime() - drawStart2;</span>
+                        <span class="s1">totalDrawTime += drawTime2;</span>
+                        <span class="s1">drawCount++;</span>
+                        <span class="s1">System.out.printf(</span><span class="s4">&quot;🎨 ОТРИСОВКА ХОДА ИИ: %.2f мс%n&quot;</span><span class="s1">, drawTime2 / </span><span class="s2">1_000_000.0</span><span class="s1">);</span>
+                    <span class="s1">}</span>
+
+                    <span class="s1">System.out.println(</span><span class="s4">&quot;────────────────────────────────────────&quot;</span><span class="s1">);</span>
+                    <span class="s1">System.out.printf(</span><span class="s4">&quot;📊 СРЕДНЯЯ ЛОГИКА ИИ: %.2f мс (ходов: %d)%n&quot;</span><span class="s1">,</span>
+                            <span class="s1">totalAITime / </span><span class="s2">1_000_000.0 </span><span class="s1">/ aiMoveCount, aiMoveCount);</span>
+                    <span class="s1">System.out.printf(</span><span class="s4">&quot;📊 СРЕДНЯЯ ОТРИСОВКА: %.2f мс (операций: %d)%n&quot;</span><span class="s1">,</span>
+                            <span class="s1">totalDrawTime / </span><span class="s2">1_000_000.0 </span><span class="s1">/ drawCount, drawCount);</span>
+                    <span class="s1">System.out.println(</span><span class="s4">&quot;━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━</span><span class="s5">\n</span><span class="s4">&quot;</span><span class="s1">);</span>
+                <span class="s1">}</span>
+            <span class="s1">}</span>
+            <span class="s3">// ПКМ: Принудительный Крестик (1) для тестов</span>
+            <span class="s0">else if </span><span class="s1">(event.getButton() == MouseButton.SECONDARY &amp;&amp; board.isEmpty(row, col)) {</span>
+                <span class="s1">makeMove(row, col, </span><span class="s2">1</span><span class="s1">);</span>
+            <span class="s1">}</span>
+            <span class="s3">// СКМ: Стереть ячейку</span>
+            <span class="s0">else if </span><span class="s1">(event.getButton() == MouseButton.MIDDLE) {</span>
+                <span class="s1">board.setCell(row, col, </span><span class="s2">0</span><span class="s1">);</span>
+                <span class="s1">clearCell(row, col);</span>
+            <span class="s1">}</span>
+        <span class="s1">}</span>
+    <span class="s1">}</span>
+
+    <span class="s3">// 🎆 Система частиц для фейерверка</span>
+    <span class="s0">private static class </span><span class="s1">Particle {</span>
+        <span class="s0">double </span><span class="s1">x, y;</span>
+        <span class="s0">double </span><span class="s1">vx, vy;</span>
+        <span class="s1">Color color;</span>
+        <span class="s0">double </span><span class="s1">life;</span>
+        <span class="s0">double </span><span class="s1">size;</span>
+
+        <span class="s0">public </span><span class="s1">Particle(</span><span class="s0">double </span><span class="s1">x, </span><span class="s0">double </span><span class="s1">y, </span><span class="s0">double </span><span class="s1">vx, </span><span class="s0">double </span><span class="s1">vy, Color color) {</span>
+            <span class="s0">this</span><span class="s1">.x = x;</span>
+            <span class="s0">this</span><span class="s1">.y = y;</span>
+            <span class="s0">this</span><span class="s1">.vx = vx;</span>
+            <span class="s0">this</span><span class="s1">.vy = vy;</span>
+            <span class="s0">this</span><span class="s1">.color = color;</span>
+            <span class="s0">this</span><span class="s1">.life = </span><span class="s2">1.0</span><span class="s1">;</span>
+            <span class="s0">this</span><span class="s1">.size = </span><span class="s2">3 </span><span class="s1">+ Math.random() * </span><span class="s2">3</span><span class="s1">;</span>
+        <span class="s1">}</span>
+
+        <span class="s0">public void </span><span class="s1">update() {</span>
+            <span class="s1">x += vx;</span>
+            <span class="s1">y += vy;</span>
+            <span class="s1">vy += </span><span class="s2">0.15</span><span class="s1">;</span>
+            <span class="s1">vx *= </span><span class="s2">0.99</span><span class="s1">;</span>
+            <span class="s1">life -= </span><span class="s2">0.015</span><span class="s1">;</span>
+        <span class="s1">}</span>
+
+        <span class="s0">public boolean </span><span class="s1">isAlive() {</span>
+            <span class="s0">return </span><span class="s1">life &gt; </span><span class="s2">0</span><span class="s1">;</span>
+        <span class="s1">}</span>
+
+        <span class="s0">public void </span><span class="s1">draw(GraphicsContext gc) {</span>
+            <span class="s1">gc.setFill(color.deriveColor(</span><span class="s2">0</span><span class="s1">, </span><span class="s2">1</span><span class="s1">, </span><span class="s2">1</span><span class="s1">, life));</span>
+            <span class="s1">gc.fillOval(x - size / </span><span class="s2">2</span><span class="s1">, y - size / </span><span class="s2">2</span><span class="s1">, size, size);</span>
+        <span class="s1">}</span>
+    <span class="s1">}</span>
+
+    <span class="s0">private static class </span><span class="s1">Firework {</span>
+        <span class="s1">List&lt;Particle&gt; particles = </span><span class="s0">new </span><span class="s1">ArrayList&lt;&gt;();</span>
+        <span class="s1">Random random = </span><span class="s0">new </span><span class="s1">Random();</span>
+
+        <span class="s0">public void </span><span class="s1">explode(</span><span class="s0">double </span><span class="s1">x, </span><span class="s0">double </span><span class="s1">y, Color color, </span><span class="s0">int </span><span class="s1">count) {</span>
+            <span class="s0">for </span><span class="s1">(</span><span class="s0">int </span><span class="s1">i = </span><span class="s2">0</span><span class="s1">; i &lt; count; i++) {</span>
+                <span class="s0">double </span><span class="s1">angle = random.nextDouble() * </span><span class="s2">2 </span><span class="s1">* Math.PI;</span>
+                <span class="s0">double </span><span class="s1">speed = </span><span class="s2">2 </span><span class="s1">+ random.nextDouble() * </span><span class="s2">6</span><span class="s1">;</span>
+                <span class="s0">double </span><span class="s1">vx = Math.cos(angle) * speed;</span>
+                <span class="s0">double </span><span class="s1">vy = Math.sin(angle) * speed;</span>
+                <span class="s1">particles.add(</span><span class="s0">new </span><span class="s1">Particle(x, y, vx, vy, color));</span>
+            <span class="s1">}</span>
+        <span class="s1">}</span>
+
+        <span class="s0">public void </span><span class="s1">update() {</span>
+            <span class="s1">particles.forEach(Particle::update);</span>
+            <span class="s1">particles.removeIf(p -&gt; !p.isAlive());</span>
+        <span class="s1">}</span>
+
+        <span class="s0">public void </span><span class="s1">draw(GraphicsContext gc) {</span>
+            <span class="s1">particles.forEach(p -&gt; p.draw(gc));</span>
+        <span class="s1">}</span>
+
+        <span class="s0">public boolean </span><span class="s1">isFinished() {</span>
+            <span class="s0">return </span><span class="s1">particles.isEmpty();</span>
+        <span class="s1">}</span>
+    <span class="s1">}</span>
+
+    <span class="s0">private void </span><span class="s1">playFireworks() {</span>
+        <span class="s0">if </span><span class="s1">(!isGameOver) </span><span class="s0">return</span><span class="s1">;</span>
+
+        <span class="s1">List&lt;Firework&gt; fireworks = </span><span class="s0">new </span><span class="s1">ArrayList&lt;&gt;();</span>
+        <span class="s1">Random random = </span><span class="s0">new </span><span class="s1">Random();</span>
+        <span class="s1">Color[] colors = {Color.RED, Color.GOLD, Color.LIME, Color.CYAN, Color.MAGENTA, Color.ORANGE};</span>
+
+        <span class="s1">List&lt;</span><span class="s0">int</span><span class="s1">[]&gt; cells = winningCells.get();</span>
+        <span class="s0">for </span><span class="s1">(</span><span class="s0">int </span><span class="s1">i = </span><span class="s2">0</span><span class="s1">; i &lt; Math.min(</span><span class="s2">5</span><span class="s1">, cells.size()); i++) {</span>
+            <span class="s0">int</span><span class="s1">[] cell = cells.get(i * cells.size() / Math.min(</span><span class="s2">5</span><span class="s1">, cells.size()));</span>
+            <span class="s0">double </span><span class="s1">x = cell[</span><span class="s2">1</span><span class="s1">] * CELL_SIZE + CELL_SIZE / </span><span class="s2">2.0</span><span class="s1">;</span>
+            <span class="s0">double </span><span class="s1">y = cell[</span><span class="s2">0</span><span class="s1">] * CELL_SIZE + CELL_SIZE / </span><span class="s2">2.0</span><span class="s1">;</span>
+
+            <span class="s1">Firework fw = </span><span class="s0">new </span><span class="s1">Firework();</span>
+            <span class="s1">Color color = colors[random.nextInt(colors.length)];</span>
+            <span class="s1">fw.explode(x, y, color, </span><span class="s2">50</span><span class="s1">);</span>
+            <span class="s1">fireworks.add(fw);</span>
+        <span class="s1">}</span>
+
+        <span class="s0">new </span><span class="s1">AnimationTimer() {</span>
+            <span class="s0">private long </span><span class="s1">lastUpdate = </span><span class="s2">0</span><span class="s1">;</span>
+
+            <span class="s1">@Override</span>
+            <span class="s0">public void </span><span class="s1">handle(</span><span class="s0">long </span><span class="s1">now) {</span>
+                <span class="s0">if </span><span class="s1">(lastUpdate == </span><span class="s2">0</span><span class="s1">) {</span>
+                    <span class="s1">lastUpdate = now;</span>
+                    <span class="s0">return</span><span class="s1">;</span>
+                <span class="s1">}</span>
+
+                <span class="s1">fireworks.forEach(Firework::update);</span>
+                <span class="s1">drawGrid(gc);</span>
+
+                <span class="s0">for </span><span class="s1">(</span><span class="s0">int </span><span class="s1">r = </span><span class="s2">0</span><span class="s1">; r &lt; CELLS; r++) {</span>
+                    <span class="s0">for </span><span class="s1">(</span><span class="s0">int </span><span class="s1">c = </span><span class="s2">0</span><span class="s1">; c &lt; CELLS; c++) {</span>
+                        <span class="s0">if </span><span class="s1">(!board.isEmpty(r, c)) {</span>
+                            <span class="s0">int </span><span class="s1">player = board.getCell(r, c);</span>
+                            <span class="s0">int </span><span class="s1">finalR = r;</span>
+                            <span class="s0">int </span><span class="s1">finalC = c;</span>
+                            <span class="s0">boolean </span><span class="s1">isWinningCell = winningCells.get().stream()</span>
+                                    <span class="s1">.anyMatch(cell -&gt; cell[</span><span class="s2">0</span><span class="s1">] == finalR &amp;&amp; cell[</span><span class="s2">1</span><span class="s1">] == finalC);</span>
+                            <span class="s1">drawShape(gc, r, c, PLAYER_SHAPES[player],</span>
+                                    <span class="s1">isWinningCell ? Color.RED : Color.BLUE);</span>
+                        <span class="s1">}</span>
+                    <span class="s1">}</span>
+                <span class="s1">}</span>
+
+                <span class="s1">fireworks.forEach(fw -&gt; fw.draw(gc));</span>
+                <span class="s1">fireworks.removeIf(Firework::isFinished);</span>
+                <span class="s0">if </span><span class="s1">(fireworks.isEmpty()) {</span>
+                    <span class="s0">this</span><span class="s1">.stop();</span>
+                <span class="s1">}</span>
+
+                <span class="s1">lastUpdate = now;</span>
+            <span class="s1">}</span>
+        <span class="s1">}.start();</span>
+    <span class="s1">}</span>
+
+    <span class="s0">static class </span><span class="s1">GameBoard {</span>
+        <span class="s0">private final int</span><span class="s1">[][] matrix;</span>
+
+        <span class="s0">public </span><span class="s1">GameBoard(</span><span class="s0">int </span><span class="s1">size) {</span>
+            <span class="s0">this</span><span class="s1">.matrix = </span><span class="s0">new int</span><span class="s1">[CELLS][CELLS];</span>
+        <span class="s1">}</span>
+
+        <span class="s0">public int </span><span class="s1">getCell(</span><span class="s0">int </span><span class="s1">r, </span><span class="s0">int </span><span class="s1">c) {</span>
+            <span class="s0">return </span><span class="s1">matrix[r][c];</span>
+        <span class="s1">}</span>
+
+        <span class="s0">public void </span><span class="s1">setCell(</span><span class="s0">int </span><span class="s1">r, </span><span class="s0">int </span><span class="s1">c, </span><span class="s0">int </span><span class="s1">val) {</span>
+            <span class="s1">matrix[r][c] = val;</span>
+        <span class="s1">}</span>
+
+        <span class="s0">public boolean </span><span class="s1">isEmpty(</span><span class="s0">int </span><span class="s1">r, </span><span class="s0">int </span><span class="s1">c) {</span>
+            <span class="s0">return </span><span class="s1">matrix[r][c] == </span><span class="s2">0</span><span class="s1">;</span>
+        <span class="s1">}</span>
+
+        <span class="s0">public boolean </span><span class="s1">isValidCoords(</span><span class="s0">int </span><span class="s1">r, </span><span class="s0">int </span><span class="s1">c) {</span>
+            <span class="s0">return </span><span class="s1">r &gt;= </span><span class="s2">0 </span><span class="s1">&amp;&amp; r &lt; CELLS &amp;&amp; c &gt;= </span><span class="s2">0 </span><span class="s1">&amp;&amp; c &lt; CELLS;</span>
+        <span class="s1">}</span>
+
+        <span class="s0">public </span><span class="s1">GameBoard cloneBoard() {</span>
+            <span class="s1">GameBoard clone = </span><span class="s0">new </span><span class="s1">GameBoard(CELLS);</span>
+            <span class="s0">for </span><span class="s1">(</span><span class="s0">int </span><span class="s1">r = </span><span class="s2">0</span><span class="s1">; r &lt; CELLS; r++) {</span>
+                <span class="s1">System.arraycopy(</span><span class="s0">this</span><span class="s1">.matrix[r], </span><span class="s2">0</span><span class="s1">, clone.matrix[r], </span><span class="s2">0</span><span class="s1">, CELLS);</span>
+            <span class="s1">}</span>
+            <span class="s0">return </span><span class="s1">clone;</span>
+        <span class="s1">}</span>
+
+        <span class="s0">public void </span><span class="s1">clear() {</span>
+            <span class="s0">for </span><span class="s1">(</span><span class="s0">int </span><span class="s1">r = </span><span class="s2">0</span><span class="s1">; r &lt; CELLS; r++) {</span>
+                <span class="s0">for </span><span class="s1">(</span><span class="s0">int </span><span class="s1">c = </span><span class="s2">0</span><span class="s1">; c &lt; CELLS; c++) matrix[r][c] = </span><span class="s2">0</span><span class="s1">;</span>
+            <span class="s1">}</span>
+        <span class="s1">}</span>
+
+        <span class="s0">public boolean </span><span class="s1">checkWin(</span><span class="s0">int </span><span class="s1">row, </span><span class="s0">int </span><span class="s1">col, </span><span class="s0">int </span><span class="s1">player) {</span>
+            <span class="s1">winningCells.get().clear();</span>
+            <span class="s0">int</span><span class="s1">[][] directions = {{</span><span class="s2">0</span><span class="s1">, </span><span class="s2">1</span><span class="s1">}, {</span><span class="s2">1</span><span class="s1">, </span><span class="s2">0</span><span class="s1">}, {</span><span class="s2">1</span><span class="s1">, </span><span class="s2">1</span><span class="s1">}, {</span><span class="s2">1</span><span class="s1">, -</span><span class="s2">1</span><span class="s1">}};</span>
+
+            <span class="s0">for </span><span class="s1">(</span><span class="s0">int</span><span class="s1">[] dir : directions) {</span>
+                <span class="s0">int </span><span class="s1">count = </span><span class="s2">1 </span><span class="s1">+</span>
+                        <span class="s1">countInDir(row, col, dir[</span><span class="s2">0</span><span class="s1">], dir[</span><span class="s2">1</span><span class="s1">], player) +</span>
+                        <span class="s1">countInDir(row, col, -dir[</span><span class="s2">0</span><span class="s1">], -dir[</span><span class="s2">1</span><span class="s1">], player);</span>
+
+                <span class="s0">if </span><span class="s1">(count &gt;= </span><span class="s2">5</span><span class="s1">) {</span>
+                    <span class="s1">collectWinningCells(row, col, dir[</span><span class="s2">0</span><span class="s1">], dir[</span><span class="s2">1</span><span class="s1">], player);</span>
+                    <span class="s0">return true</span><span class="s1">;</span>
+                <span class="s1">}</span>
+            <span class="s1">}</span>
+            <span class="s0">return false</span><span class="s1">;</span>
+        <span class="s1">}</span>
+
+        <span class="s0">public int </span><span class="s1">countInDir(</span><span class="s0">int </span><span class="s1">row, </span><span class="s0">int </span><span class="s1">col, </span><span class="s0">int </span><span class="s1">dRow, </span><span class="s0">int </span><span class="s1">dCol, </span><span class="s0">int </span><span class="s1">player) {</span>
+            <span class="s0">int </span><span class="s1">count = </span><span class="s2">0</span><span class="s1">;</span>
+            <span class="s0">int </span><span class="s1">r = row + dRow;</span>
+            <span class="s0">int </span><span class="s1">c = col + dCol;</span>
+
+            <span class="s0">while </span><span class="s1">(isValidCoords(r, c) &amp;&amp; matrix[r][c] == player) {</span>
+                <span class="s1">count++;</span>
+                <span class="s1">r += dRow;</span>
+                <span class="s1">c += dCol;</span>
+            <span class="s1">}</span>
+            <span class="s0">return </span><span class="s1">count;</span>
+        <span class="s1">}</span>
+
+        <span class="s0">private void </span><span class="s1">collectWinningCells(</span><span class="s0">int </span><span class="s1">row, </span><span class="s0">int </span><span class="s1">col, </span><span class="s0">int </span><span class="s1">dRow, </span><span class="s0">int </span><span class="s1">dCol, </span><span class="s0">int </span><span class="s1">player) {</span>
+            <span class="s1">winningCells.get().add(</span><span class="s0">new int</span><span class="s1">[]{row, col});</span>
+            <span class="s1">collectDirectionCells(row, col, dRow, dCol, player);</span>
+            <span class="s1">collectDirectionCells(row, col, -dRow, -dCol, player);</span>
+        <span class="s1">}</span>
+
+        <span class="s0">private void </span><span class="s1">collectDirectionCells(</span><span class="s0">int </span><span class="s1">row, </span><span class="s0">int </span><span class="s1">col, </span><span class="s0">int </span><span class="s1">dRow, </span><span class="s0">int </span><span class="s1">dCol, </span><span class="s0">int </span><span class="s1">player) {</span>
+            <span class="s0">int </span><span class="s1">r = row + dRow;</span>
+            <span class="s0">int </span><span class="s1">c = col + dCol;</span>
+            <span class="s0">while </span><span class="s1">(isValidCoords(r, c) &amp;&amp; matrix[r][c] == player) {</span>
+                <span class="s1">winningCells.get().add(</span><span class="s0">new int</span><span class="s1">[]{r, c});</span>
+                <span class="s1">r += dRow;</span>
+                <span class="s1">c += dCol;</span>
+            <span class="s1">}</span>
+        <span class="s1">}</span>
+
+        <span class="s0">static class </span><span class="s1">GameAI {</span>
+            <span class="s0">private final </span><span class="s1">GameBoard board;</span>
+            <span class="s0">private final int </span><span class="s1">mySign = </span><span class="s2">1</span><span class="s1">;</span>
+            <span class="s0">private final int </span><span class="s1">enemySign = </span><span class="s2">2</span><span class="s1">;</span>
+            <span class="s0">private static final int </span><span class="s1">BASE_DEPTH = </span><span class="s2">5</span><span class="s1">; </span><span class="s3">// Базовая глубина</span>
+            <span class="s0">private static final long </span><span class="s1">MAX_THINK_TIME = </span><span class="s2">2000</span><span class="s1">; </span><span class="s3">// Макс. время (мс)</span>
+
+            <span class="s3">// Killer moves - храним лучшие ходы для быстрого отсечения</span>
+            <span class="s0">private int</span><span class="s1">[][] killerMoves = </span><span class="s0">new int</span><span class="s1">[</span><span class="s2">10</span><span class="s1">][</span><span class="s2">2</span><span class="s1">];</span>
+            <span class="s0">private int </span><span class="s1">killerIndex = </span><span class="s2">0</span><span class="s1">;</span>
+            <span class="s0">private long </span><span class="s1">startTime;</span>
+
+            <span class="s0">public </span><span class="s1">GameAI(GameBoard board) {</span>
+                <span class="s0">this</span><span class="s1">.board = board;</span>
+            <span class="s1">}</span>
+
+            <span class="s0">public int</span><span class="s1">[] findBestMove() {</span>
+                <span class="s1">startTime = System.currentTimeMillis();</span>
+
+                <span class="s3">// ⚡ МГНОВЕННЫЕ ПРОВЕРКИ (0 мс)</span>
+                <span class="s0">int</span><span class="s1">[] winMove = findImmediateWinningMove(mySign);</span>
+                <span class="s0">if </span><span class="s1">(winMove != </span><span class="s0">null</span><span class="s1">) {</span>
+                    <span class="s1">System.out.println(</span><span class="s4">&quot;⚡ Мгновенный мат!&quot;</span><span class="s1">);</span>
+                    <span class="s0">return </span><span class="s1">winMove;</span>
+                <span class="s1">}</span>
+
+                <span class="s0">int</span><span class="s1">[] blockMove = findImmediateWinningMove(enemySign);</span>
+                <span class="s0">if </span><span class="s1">(blockMove != </span><span class="s0">null</span><span class="s1">) {</span>
+                    <span class="s1">System.out.println(</span><span class="s4">&quot;⚡ Мгновенная защита!&quot;</span><span class="s1">);</span>
+                    <span class="s0">return </span><span class="s1">blockMove;</span>
+                <span class="s1">}</span>
+
+                <span class="s3">// 🔥 Проверка угрозы в 2 хода (быстро!)</span>
+                <span class="s0">int</span><span class="s1">[] twoMoveThreat = findTwoMoveThreat();</span>
+                <span class="s0">if </span><span class="s1">(twoMoveThreat != </span><span class="s0">null</span><span class="s1">) {</span>
+                    <span class="s1">System.out.println(</span><span class="s4">&quot;⚡ Форсированный вариант!&quot;</span><span class="s1">);</span>
+                    <span class="s0">return </span><span class="s1">twoMoveThreat;</span>
+                <span class="s1">}</span>
+
+                <span class="s3">// 🔥 Проверка на вилку противника</span>
+                <span class="s0">int</span><span class="s1">[] forkDefense = findForkDefense();</span>
+                <span class="s0">if </span><span class="s1">(forkDefense != </span><span class="s0">null</span><span class="s1">) {</span>
+                    <span class="s1">System.out.println(</span><span class="s4">&quot;⚡ Защита от вилки!&quot;</span><span class="s1">);</span>
+                    <span class="s0">return </span><span class="s1">forkDefense;</span>
+                <span class="s1">}</span>
+
+                <span class="s3">// 🎲 Создаём свою вилку</span>
+                <span class="s0">int</span><span class="s1">[] forkAttack = findForkAttack();</span>
+                <span class="s0">if </span><span class="s1">(forkAttack != </span><span class="s0">null</span><span class="s1">) {</span>
+                    <span class="s1">System.out.println(</span><span class="s4">&quot;⚡ Создаём вилку!&quot;</span><span class="s1">);</span>
+                    <span class="s0">return </span><span class="s1">forkAttack;</span>
+                <span class="s1">}</span>
+
+                <span class="s1">List&lt;</span><span class="s0">int</span><span class="s1">[]&gt; candidates = getCandidateMoves();</span>
+                <span class="s0">if </span><span class="s1">(candidates.isEmpty()) {</span>
+                    <span class="s0">return new int</span><span class="s1">[]{CELLS / </span><span class="s2">2</span><span class="s1">, CELLS / </span><span class="s2">2</span><span class="s1">};</span>
+                <span class="s1">}</span>
+
+                <span class="s3">// 🎯 АДАПТИВНАЯ ГЛУБИНА</span>
+                <span class="s0">int </span><span class="s1">depth = calculateAdaptiveDepth(candidates.size());</span>
+                <span class="s1">System.out.println(</span><span class="s4">&quot;🧠 Minimax (глубина &quot; </span><span class="s1">+ depth + </span><span class="s4">&quot;, кандидатов: &quot; </span><span class="s1">+ candidates.size() + </span><span class="s4">&quot;)&quot;</span><span class="s1">);</span>
+
+                <span class="s3">// 🎯 Параллельная оценка всех кандидатов</span>
+                <span class="s0">return </span><span class="s1">candidates.parallelStream()</span>
+                        <span class="s1">.map(move -&gt; {</span>
+                            <span class="s1">GameBoard localBoard = board.cloneBoard();</span>
+                            <span class="s1">GameAI localAI = </span><span class="s0">new </span><span class="s1">GameAI(localBoard);</span>
+                            <span class="s1">localBoard.setCell(move[</span><span class="s2">0</span><span class="s1">], move[</span><span class="s2">1</span><span class="s1">], mySign);</span>
+
+                            <span class="s0">int </span><span class="s1">score = localAI.minimax(depth - </span><span class="s2">1</span><span class="s1">, Integer.MIN_VALUE,</span>
+                                    <span class="s1">Integer.MAX_VALUE, </span><span class="s0">false</span><span class="s1">);</span>
+
+                            <span class="s0">return new </span><span class="s1">Object() {</span>
+                                <span class="s0">final int</span><span class="s1">[] m = move;</span>
+                                <span class="s0">final int </span><span class="s1">s = score;</span>
+                            <span class="s1">};</span>
+                        <span class="s1">})</span>
+                        <span class="s1">.max(Comparator.comparingInt(o -&gt; o.s))</span>
+                        <span class="s1">.map(obj -&gt; {</span>
+                            <span class="s1">System.out.printf(</span><span class="s4">&quot;✅ Ход [%d,%d] (оценка: %d)%n&quot;</span><span class="s1">,</span>
+                                    <span class="s1">obj.m[</span><span class="s2">0</span><span class="s1">], obj.m[</span><span class="s2">1</span><span class="s1">], obj.s);</span>
+                            <span class="s0">return </span><span class="s1">obj.m;</span>
+                        <span class="s1">})</span>
+                        <span class="s1">.orElse(candidates.get(</span><span class="s2">0</span><span class="s1">));</span>
+            <span class="s1">}</span>
+
+            <span class="s3">// 🎯 Адаптивная глубина в зависимости от сложности позиции</span>
+            <span class="s0">private int </span><span class="s1">calculateAdaptiveDepth(</span><span class="s0">int </span><span class="s1">candidateCount) {</span>
+                <span class="s0">if </span><span class="s1">(candidateCount &lt;= </span><span class="s2">5</span><span class="s1">) </span><span class="s0">return </span><span class="s2">6</span><span class="s1">;  </span><span class="s3">// Мало вариантов - думаем глубже</span>
+                <span class="s0">if </span><span class="s1">(candidateCount &lt;= </span><span class="s2">15</span><span class="s1">) </span><span class="s0">return </span><span class="s2">5</span><span class="s1">; </span><span class="s3">// Средне</span>
+                <span class="s0">if </span><span class="s1">(candidateCount &lt;= </span><span class="s2">30</span><span class="s1">) </span><span class="s0">return </span><span class="s2">4</span><span class="s1">; </span><span class="s3">// Много вариантов</span>
+                <span class="s0">return </span><span class="s2">3</span><span class="s1">; </span><span class="s3">// Очень много - быстрее</span>
+            <span class="s1">}</span>
+
+            <span class="s3">// ⚡ Поиск форсированной угрозы в 2 хода (без minimax!)</span>
+            <span class="s0">private int</span><span class="s1">[] findTwoMoveThreat() {</span>
+                <span class="s1">List&lt;</span><span class="s0">int</span><span class="s1">[]&gt; candidates = getCandidateMoves();</span>
+
+                <span class="s3">// Проверяем: если мы сходим, появится ли у нас гарантированная победа?</span>
+                <span class="s0">for </span><span class="s1">(</span><span class="s0">int</span><span class="s1">[] myMove : candidates) {</span>
+                    <span class="s1">board.setCell(myMove[</span><span class="s2">0</span><span class="s1">], myMove[</span><span class="s2">1</span><span class="s1">], mySign);</span>
+
+                    <span class="s3">// Теперь ходит противник - может ли он заблокировать ВСЕ наши угрозы?</span>
+                    <span class="s0">int </span><span class="s1">myThreats = countThreats(mySign);</span>
+
+                    <span class="s0">if </span><span class="s1">(myThreats &gt;= </span><span class="s2">2</span><span class="s1">) {</span>
+                        <span class="s3">// У нас 2+ угрозы - противник не сможет заблокировать все!</span>
+                        <span class="s1">board.setCell(myMove[</span><span class="s2">0</span><span class="s1">], myMove[</span><span class="s2">1</span><span class="s1">], </span><span class="s2">0</span><span class="s1">);</span>
+                        <span class="s0">return </span><span class="s1">myMove;</span>
+                    <span class="s1">}</span>
+
+                    <span class="s3">// Если мы создаём угрозу, может ли противник контратаковать?</span>
+                    <span class="s0">if </span><span class="s1">(myThreats == </span><span class="s2">1</span><span class="s1">) {</span>
+                        <span class="s0">boolean </span><span class="s1">enemyCanCounter = </span><span class="s0">false</span><span class="s1">;</span>
+                        <span class="s1">List&lt;</span><span class="s0">int</span><span class="s1">[]&gt; enemyMoves = getCandidateMoves();</span>
+
+                        <span class="s0">for </span><span class="s1">(</span><span class="s0">int</span><span class="s1">[] enemyMove : enemyMoves) {</span>
+                            <span class="s1">board.setCell(enemyMove[</span><span class="s2">0</span><span class="s1">], enemyMove[</span><span class="s2">1</span><span class="s1">], enemySign);</span>
+                            <span class="s0">if </span><span class="s1">(board.checkWin(enemyMove[</span><span class="s2">0</span><span class="s1">], enemyMove[</span><span class="s2">1</span><span class="s1">], enemySign)) {</span>
+                                <span class="s1">enemyCanCounter = </span><span class="s0">true</span><span class="s1">;</span>
+                            <span class="s1">}</span>
+                            <span class="s1">board.setCell(enemyMove[</span><span class="s2">0</span><span class="s1">], enemyMove[</span><span class="s2">1</span><span class="s1">], </span><span class="s2">0</span><span class="s1">);</span>
+
+                            <span class="s0">if </span><span class="s1">(enemyCanCounter) </span><span class="s0">break</span><span class="s1">;</span>
+                        <span class="s1">}</span>
+
+                        <span class="s3">// Если противник не может контратаковать, наша угроза сильная</span>
+                        <span class="s0">if </span><span class="s1">(!enemyCanCounter) {</span>
+                            <span class="s1">board.setCell(myMove[</span><span class="s2">0</span><span class="s1">], myMove[</span><span class="s2">1</span><span class="s1">], </span><span class="s2">0</span><span class="s1">);</span>
+                            <span class="s0">return </span><span class="s1">myMove;</span>
+                        <span class="s1">}</span>
+                    <span class="s1">}</span>
+
+                    <span class="s1">board.setCell(myMove[</span><span class="s2">0</span><span class="s1">], myMove[</span><span class="s2">1</span><span class="s1">], </span><span class="s2">0</span><span class="s1">);</span>
+                <span class="s1">}</span>
+
+                <span class="s0">return null</span><span class="s1">;</span>
+            <span class="s1">}</span>
+
+            <span class="s3">// 🧠 Minimax с альфа-бета отсечением + таймаут</span>
+            <span class="s0">private int </span><span class="s1">minimax(</span><span class="s0">int </span><span class="s1">depth, </span><span class="s0">int </span><span class="s1">alpha, </span><span class="s0">int </span><span class="s1">beta, </span><span class="s0">boolean </span><span class="s1">isMaximizing) {</span>
+                <span class="s3">// ⏱️ Проверка таймаута</span>
+                <span class="s0">if </span><span class="s1">(System.currentTimeMillis() - startTime &gt; MAX_THINK_TIME) {</span>
+                    <span class="s0">return </span><span class="s1">evaluateBoardState(); </span><span class="s3">// Время вышло - возвращаем оценку</span>
+                <span class="s1">}</span>
+
+                <span class="s0">if </span><span class="s1">(depth == </span><span class="s2">0</span><span class="s1">) {</span>
+                    <span class="s0">return </span><span class="s1">evaluateBoardState();</span>
+                <span class="s1">}</span>
+
+                <span class="s1">List&lt;</span><span class="s0">int</span><span class="s1">[]&gt; candidates = getCandidateMoves();</span>
+                <span class="s0">if </span><span class="s1">(candidates.isEmpty()) </span><span class="s0">return </span><span class="s2">0</span><span class="s1">;</span>
+
+                <span class="s0">if </span><span class="s1">(isMaximizing) {</span>
+                    <span class="s0">int </span><span class="s1">maxEval = Integer.MIN_VALUE;</span>
+                    <span class="s0">for </span><span class="s1">(</span><span class="s0">int</span><span class="s1">[] move : candidates) {</span>
+                        <span class="s1">board.setCell(move[</span><span class="s2">0</span><span class="s1">], move[</span><span class="s2">1</span><span class="s1">], mySign);</span>
+
+                        <span class="s0">if </span><span class="s1">(board.checkWin(move[</span><span class="s2">0</span><span class="s1">], move[</span><span class="s2">1</span><span class="s1">], mySign)) {</span>
+                            <span class="s1">board.setCell(move[</span><span class="s2">0</span><span class="s1">], move[</span><span class="s2">1</span><span class="s1">], </span><span class="s2">0</span><span class="s1">);</span>
+                            <span class="s0">return </span><span class="s2">10000000 </span><span class="s1">+ depth; </span><span class="s3">// Победа!</span>
+                        <span class="s1">}</span>
+
+                        <span class="s0">int </span><span class="s1">eval = minimax(depth - </span><span class="s2">1</span><span class="s1">, alpha, beta, </span><span class="s0">false</span><span class="s1">);</span>
+                        <span class="s1">board.setCell(move[</span><span class="s2">0</span><span class="s1">], move[</span><span class="s2">1</span><span class="s1">], </span><span class="s2">0</span><span class="s1">);</span>
+
+                        <span class="s0">if </span><span class="s1">(eval &gt; maxEval) {</span>
+                            <span class="s1">maxEval = eval;</span>
+                            <span class="s1">killerMoves[killerIndex % </span><span class="s2">10</span><span class="s1">] = move; </span><span class="s3">// Запоминаем хороший ход</span>
+                            <span class="s1">killerIndex++;</span>
+                        <span class="s1">}</span>
+
+                        <span class="s1">alpha = Math.max(alpha, eval);</span>
+                        <span class="s0">if </span><span class="s1">(beta &lt;= alpha) </span><span class="s0">break</span><span class="s1">; </span><span class="s3">// 🔪 Отсечение!</span>
+                    <span class="s1">}</span>
+                    <span class="s0">return </span><span class="s1">maxEval;</span>
+                <span class="s1">} </span><span class="s0">else </span><span class="s1">{</span>
+                    <span class="s0">int </span><span class="s1">minEval = Integer.MAX_VALUE;</span>
+                    <span class="s0">for </span><span class="s1">(</span><span class="s0">int</span><span class="s1">[] move : candidates) {</span>
+                        <span class="s1">board.setCell(move[</span><span class="s2">0</span><span class="s1">], move[</span><span class="s2">1</span><span class="s1">], enemySign);</span>
+
+                        <span class="s0">if </span><span class="s1">(board.checkWin(move[</span><span class="s2">0</span><span class="s1">], move[</span><span class="s2">1</span><span class="s1">], enemySign)) {</span>
+                            <span class="s1">board.setCell(move[</span><span class="s2">0</span><span class="s1">], move[</span><span class="s2">1</span><span class="s1">], </span><span class="s2">0</span><span class="s1">);</span>
+                            <span class="s0">return </span><span class="s1">-</span><span class="s2">10000000 </span><span class="s1">- depth; </span><span class="s3">// Поражение</span>
+                        <span class="s1">}</span>
+
+                        <span class="s0">int </span><span class="s1">eval = minimax(depth - </span><span class="s2">1</span><span class="s1">, alpha, beta, </span><span class="s0">true</span><span class="s1">);</span>
+                        <span class="s1">board.setCell(move[</span><span class="s2">0</span><span class="s1">], move[</span><span class="s2">1</span><span class="s1">], </span><span class="s2">0</span><span class="s1">);</span>
+
+                        <span class="s1">minEval = Math.min(minEval, eval);</span>
+                        <span class="s1">beta = Math.min(beta, eval);</span>
+                        <span class="s0">if </span><span class="s1">(beta &lt;= alpha) </span><span class="s0">break</span><span class="s1">; </span><span class="s3">// 🔪 Отсечение!</span>
+                    <span class="s1">}</span>
+                    <span class="s0">return </span><span class="s1">minEval;</span>
+                <span class="s1">}</span>
+            <span class="s1">}</span>
+
+            <span class="s3">// 🔱 Поиск хода, создающего вилку (две угрозы)</span>
+            <span class="s0">private int</span><span class="s1">[] findForkAttack() {</span>
+                <span class="s0">for </span><span class="s1">(</span><span class="s0">int</span><span class="s1">[] move : getCandidateMoves()) {</span>
+                    <span class="s1">board.setCell(move[</span><span class="s2">0</span><span class="s1">], move[</span><span class="s2">1</span><span class="s1">], mySign);</span>
+                    <span class="s0">int </span><span class="s1">threats = countThreats(mySign);</span>
+                    <span class="s1">board.setCell(move[</span><span class="s2">0</span><span class="s1">], move[</span><span class="s2">1</span><span class="s1">], </span><span class="s2">0</span><span class="s1">);</span>
+
+                    <span class="s0">if </span><span class="s1">(threats &gt;= </span><span class="s2">2</span><span class="s1">) </span><span class="s0">return </span><span class="s1">move; </span><span class="s3">// Найдена вилка!</span>
+                <span class="s1">}</span>
+                <span class="s0">return null</span><span class="s1">;</span>
+            <span class="s1">}</span>
+
+            <span class="s3">// 🛡️ Защита от вилки противника</span>
+            <span class="s0">private int</span><span class="s1">[] findForkDefense() {</span>
+                <span class="s0">for </span><span class="s1">(</span><span class="s0">int</span><span class="s1">[] enemyMove : getCandidateMoves()) {</span>
+                    <span class="s1">board.setCell(enemyMove[</span><span class="s2">0</span><span class="s1">], enemyMove[</span><span class="s2">1</span><span class="s1">], enemySign);</span>
+                    <span class="s0">int </span><span class="s1">threats = countThreats(enemySign);</span>
+                    <span class="s1">board.setCell(enemyMove[</span><span class="s2">0</span><span class="s1">], enemyMove[</span><span class="s2">1</span><span class="s1">], </span><span class="s2">0</span><span class="s1">);</span>
+
+                    <span class="s0">if </span><span class="s1">(threats &gt;= </span><span class="s2">2</span><span class="s1">) {</span>
+                        <span class="s3">// Противник может создать вилку! Блокируем</span>
+                        <span class="s0">return </span><span class="s1">enemyMove;</span>
+                    <span class="s1">}</span>
+                <span class="s1">}</span>
+                <span class="s0">return null</span><span class="s1">;</span>
+            <span class="s1">}</span>
+
+            <span class="s3">// Подсчёт количества угроз (открытых четвёрок)</span>
+            <span class="s0">private int </span><span class="s1">countThreats(</span><span class="s0">int </span><span class="s1">player) {</span>
+                <span class="s0">int </span><span class="s1">threats = </span><span class="s2">0</span><span class="s1">;</span>
+                <span class="s0">for </span><span class="s1">(</span><span class="s0">int </span><span class="s1">r = </span><span class="s2">0</span><span class="s1">; r &lt; CELLS; r++) {</span>
+                    <span class="s0">for </span><span class="s1">(</span><span class="s0">int </span><span class="s1">c = </span><span class="s2">0</span><span class="s1">; c &lt; CELLS; c++) {</span>
+                        <span class="s0">if </span><span class="s1">(board.isEmpty(r, c)) {</span>
+                            <span class="s1">board.setCell(r, c, player);</span>
+                            <span class="s0">if </span><span class="s1">(board.checkWin(r, c, player)) {</span>
+                                <span class="s1">threats++;</span>
+                            <span class="s1">}</span>
+                            <span class="s1">board.setCell(r, c, </span><span class="s2">0</span><span class="s1">);</span>
+                        <span class="s1">}</span>
+                    <span class="s1">}</span>
+                <span class="s1">}</span>
+                <span class="s0">return </span><span class="s1">threats;</span>
+            <span class="s1">}</span>
+
+            <span class="s3">// 📊 Умная оценка позиции</span>
+            <span class="s0">private int </span><span class="s1">evaluateBoardState() {</span>
+                <span class="s0">int </span><span class="s1">score = </span><span class="s2">0</span><span class="s1">;</span>
+
+                <span class="s0">for </span><span class="s1">(</span><span class="s0">int </span><span class="s1">r = </span><span class="s2">0</span><span class="s1">; r &lt; CELLS; r++) {</span>
+                    <span class="s0">for </span><span class="s1">(</span><span class="s0">int </span><span class="s1">c = </span><span class="s2">0</span><span class="s1">; c &lt; CELLS; c++) {</span>
+                        <span class="s0">if </span><span class="s1">(board.isEmpty(r, c)) {</span>
+                            <span class="s0">int </span><span class="s1">myScore = evaluateCell(r, c, mySign);</span>
+                            <span class="s0">int </span><span class="s1">enemyScore = evaluateCell(r, c, enemySign);</span>
+
+                            <span class="s1">score += myScore;</span>
+                            <span class="s1">score -= (</span><span class="s0">int</span><span class="s1">)(enemyScore * </span><span class="s2">1.3</span><span class="s1">); </span><span class="s3">// Защита важнее!</span>
+                        <span class="s1">}</span>
+                    <span class="s1">}</span>
+                <span class="s1">}</span>
+
+                <span class="s0">return </span><span class="s1">score;</span>
+            <span class="s1">}</span>
+
+            <span class="s3">// Оценка одной клетки для игрока</span>
+            <span class="s0">private int </span><span class="s1">evaluateCell(</span><span class="s0">int </span><span class="s1">row, </span><span class="s0">int </span><span class="s1">col, </span><span class="s0">int </span><span class="s1">player) {</span>
+                <span class="s0">int </span><span class="s1">score = </span><span class="s2">0</span><span class="s1">;</span>
+                <span class="s0">int</span><span class="s1">[][] directions = {{</span><span class="s2">0</span><span class="s1">, </span><span class="s2">1</span><span class="s1">}, {</span><span class="s2">1</span><span class="s1">, </span><span class="s2">0</span><span class="s1">}, {</span><span class="s2">1</span><span class="s1">, </span><span class="s2">1</span><span class="s1">}, {</span><span class="s2">1</span><span class="s1">, -</span><span class="s2">1</span><span class="s1">}};</span>
+                <span class="s0">int </span><span class="s1">openThrees = </span><span class="s2">0</span><span class="s1">;</span>
+
+                <span class="s0">for </span><span class="s1">(</span><span class="s0">int</span><span class="s1">[] dir : directions) {</span>
+                    <span class="s0">int </span><span class="s1">count = board.countInDir(row, col, dir[</span><span class="s2">0</span><span class="s1">], dir[</span><span class="s2">1</span><span class="s1">], player) +</span>
+                            <span class="s1">board.countInDir(row, col, -dir[</span><span class="s2">0</span><span class="s1">], -dir[</span><span class="s2">1</span><span class="s1">], player);</span>
+
+                    <span class="s0">boolean </span><span class="s1">openStart = isOpenEnd(row, col, dir[</span><span class="s2">0</span><span class="s1">], dir[</span><span class="s2">1</span><span class="s1">], player);</span>
+                    <span class="s0">boolean </span><span class="s1">openEnd = isOpenEnd(row, col, -dir[</span><span class="s2">0</span><span class="s1">], -dir[</span><span class="s2">1</span><span class="s1">], player);</span>
+
+                    <span class="s3">// 🎯 Критические паттерны</span>
+                    <span class="s0">if </span><span class="s1">(count &gt;= </span><span class="s2">4</span><span class="s1">) {</span>
+                        <span class="s1">score += </span><span class="s2">500000</span><span class="s1">; </span><span class="s3">// Почти победа!</span>
+                    <span class="s1">} </span><span class="s0">else if </span><span class="s1">(count == </span><span class="s2">3 </span><span class="s1">&amp;&amp; openStart &amp;&amp; openEnd) {</span>
+                        <span class="s1">score += </span><span class="s2">100000</span><span class="s1">; </span><span class="s3">// Открытая четвёрка</span>
+                        <span class="s1">openThrees++;</span>
+                    <span class="s1">} </span><span class="s0">else if </span><span class="s1">(count == </span><span class="s2">3 </span><span class="s1">&amp;&amp; (openStart || openEnd)) {</span>
+                        <span class="s1">score += </span><span class="s2">15000</span><span class="s1">; </span><span class="s3">// Полуоткрытая тройка</span>
+                    <span class="s1">} </span><span class="s0">else if </span><span class="s1">(count == </span><span class="s2">2 </span><span class="s1">&amp;&amp; openStart &amp;&amp; openEnd) {</span>
+                        <span class="s1">score += </span><span class="s2">4000</span><span class="s1">; </span><span class="s3">// Открытая двойка</span>
+                    <span class="s1">} </span><span class="s0">else if </span><span class="s1">(count == </span><span class="s2">2 </span><span class="s1">&amp;&amp; (openStart || openEnd)) {</span>
+                        <span class="s1">score += </span><span class="s2">800</span><span class="s1">;</span>
+                    <span class="s1">} </span><span class="s0">else if </span><span class="s1">(count == </span><span class="s2">1 </span><span class="s1">&amp;&amp; openStart &amp;&amp; openEnd) {</span>
+                        <span class="s1">score += </span><span class="s2">200</span><span class="s1">;</span>
+                    <span class="s1">}</span>
+                <span class="s1">}</span>
+
+                <span class="s3">// 🔱 Бонус за ВИЛКУ (две открытые тройки)</span>
+                <span class="s0">if </span><span class="s1">(openThrees &gt;= </span><span class="s2">2</span><span class="s1">) {</span>
+                    <span class="s1">score += </span><span class="s2">2000000</span><span class="s1">;</span>
+                <span class="s1">}</span>
+
+                <span class="s3">// 📍 Бонус за центральные позиции</span>
+                <span class="s0">int </span><span class="s1">centerDist = Math.abs(row - CELLS/</span><span class="s2">2</span><span class="s1">) + Math.abs(col - CELLS/</span><span class="s2">2</span><span class="s1">);</span>
+                <span class="s1">score += (CELLS - centerDist) * </span><span class="s2">10</span><span class="s1">;</span>
+
+                <span class="s0">return </span><span class="s1">score;</span>
+            <span class="s1">}</span>
+
+            <span class="s0">private boolean </span><span class="s1">isOpenEnd(</span><span class="s0">int </span><span class="s1">row, </span><span class="s0">int </span><span class="s1">col, </span><span class="s0">int </span><span class="s1">dRow, </span><span class="s0">int </span><span class="s1">dCol, </span><span class="s0">int </span><span class="s1">player) {</span>
+                <span class="s0">int </span><span class="s1">steps = board.countInDir(row, col, dRow, dCol, player);</span>
+                <span class="s0">int </span><span class="s1">r = row + dRow * (steps + </span><span class="s2">1</span><span class="s1">);</span>
+                <span class="s0">int </span><span class="s1">c = col + dCol * (steps + </span><span class="s2">1</span><span class="s1">);</span>
+                <span class="s0">return </span><span class="s1">board.isValidCoords(r, c) &amp;&amp; board.isEmpty(r, c);</span>
+            <span class="s1">}</span>
+
+            <span class="s0">private </span><span class="s1">List&lt;</span><span class="s0">int</span><span class="s1">[]&gt; getCandidateMoves() {</span>
+                <span class="s0">return </span><span class="s1">getCandidateMoves(board);</span>
+            <span class="s1">}</span>
+
+            <span class="s0">private </span><span class="s1">List&lt;</span><span class="s0">int</span><span class="s1">[]&gt; getCandidateMoves(GameBoard gameBoard) {</span>
+                <span class="s1">List&lt;</span><span class="s0">int</span><span class="s1">[]&gt; candidates = </span><span class="s0">new </span><span class="s1">ArrayList&lt;&gt;();</span>
+                <span class="s0">int </span><span class="s1">minR = CELLS, maxR = -</span><span class="s2">1</span><span class="s1">, minC = CELLS, maxC = -</span><span class="s2">1</span><span class="s1">;</span>
+                <span class="s0">boolean </span><span class="s1">hasMoves = </span><span class="s0">false</span><span class="s1">;</span>
+
+                <span class="s0">for </span><span class="s1">(</span><span class="s0">int </span><span class="s1">r = </span><span class="s2">0</span><span class="s1">; r &lt; CELLS; r++) {</span>
+                    <span class="s0">for </span><span class="s1">(</span><span class="s0">int </span><span class="s1">c = </span><span class="s2">0</span><span class="s1">; c &lt; CELLS; c++) {</span>
+                        <span class="s0">if </span><span class="s1">(!gameBoard.isEmpty(r, c)) {</span>
+                            <span class="s0">if </span><span class="s1">(r &lt; minR) minR = r;</span>
+                            <span class="s0">if </span><span class="s1">(r &gt; maxR) maxR = r;</span>
+                            <span class="s0">if </span><span class="s1">(c &lt; minC) minC = c;</span>
+                            <span class="s0">if </span><span class="s1">(c &gt; maxC) maxC = c;</span>
+                            <span class="s1">hasMoves = </span><span class="s0">true</span><span class="s1">;</span>
+                        <span class="s1">}</span>
+                    <span class="s1">}</span>
+                <span class="s1">}</span>
+
+                <span class="s0">if </span><span class="s1">(!hasMoves) </span><span class="s0">return </span><span class="s1">candidates;</span>
+
+                <span class="s0">int </span><span class="s1">startR = Math.max(</span><span class="s2">0</span><span class="s1">, minR - </span><span class="s2">2</span><span class="s1">);</span>
+                <span class="s0">int </span><span class="s1">endR = Math.min(CELLS - </span><span class="s2">1</span><span class="s1">, maxR + </span><span class="s2">2</span><span class="s1">);</span>
+                <span class="s0">int </span><span class="s1">startC = Math.max(</span><span class="s2">0</span><span class="s1">, minC - </span><span class="s2">2</span><span class="s1">);</span>
+                <span class="s0">int </span><span class="s1">endC = Math.min(CELLS - </span><span class="s2">1</span><span class="s1">, maxC + </span><span class="s2">2</span><span class="s1">);</span>
+
+                <span class="s0">for </span><span class="s1">(</span><span class="s0">int </span><span class="s1">r = startR; r &lt;= endR; r++) {</span>
+                    <span class="s0">for </span><span class="s1">(</span><span class="s0">int </span><span class="s1">c = startC; c &lt;= endC; c++) {</span>
+                        <span class="s0">if </span><span class="s1">(gameBoard.isEmpty(r, c)) {</span>
+                            <span class="s1">candidates.add(</span><span class="s0">new int</span><span class="s1">[]{r, c});</span>
+                        <span class="s1">}</span>
+                    <span class="s1">}</span>
+                <span class="s1">}</span>
+
+                <span class="s3">// 🎯 Умная сортировка: killer moves + соседи</span>
+                <span class="s1">candidates.sort((a, b) -&gt; {</span>
+                    <span class="s0">int </span><span class="s1">scoreA = isKillerMove(a) ? </span><span class="s2">1000 </span><span class="s1">: </span><span class="s2">0</span><span class="s1">;</span>
+                    <span class="s0">int </span><span class="s1">scoreB = isKillerMove(b) ? </span><span class="s2">1000 </span><span class="s1">: </span><span class="s2">0</span><span class="s1">;</span>
+
+                    <span class="s1">scoreA += countNeighbors(gameBoard, a[</span><span class="s2">0</span><span class="s1">], a[</span><span class="s2">1</span><span class="s1">]);</span>
+                    <span class="s1">scoreB += countNeighbors(gameBoard, b[</span><span class="s2">0</span><span class="s1">], b[</span><span class="s2">1</span><span class="s1">]);</span>
+
+                    <span class="s0">return </span><span class="s1">Integer.compare(scoreB, scoreA);</span>
+                <span class="s1">});</span>
+
+                <span class="s0">return </span><span class="s1">candidates;</span>
+            <span class="s1">}</span>
+
+            <span class="s0">private boolean </span><span class="s1">isKillerMove(</span><span class="s0">int</span><span class="s1">[] move) {</span>
+                <span class="s0">for </span><span class="s1">(</span><span class="s0">int</span><span class="s1">[] km : killerMoves) {</span>
+                    <span class="s0">if </span><span class="s1">(km != </span><span class="s0">null </span><span class="s1">&amp;&amp; km[</span><span class="s2">0</span><span class="s1">] == move[</span><span class="s2">0</span><span class="s1">] &amp;&amp; km[</span><span class="s2">1</span><span class="s1">] == move[</span><span class="s2">1</span><span class="s1">]) {</span>
+                        <span class="s0">return true</span><span class="s1">;</span>
+                    <span class="s1">}</span>
+                <span class="s1">}</span>
+                <span class="s0">return false</span><span class="s1">;</span>
+            <span class="s1">}</span>
+
+            <span class="s0">private int </span><span class="s1">countNeighbors(GameBoard gameBoard, </span><span class="s0">int </span><span class="s1">row, </span><span class="s0">int </span><span class="s1">col) {</span>
+                <span class="s0">int </span><span class="s1">neighbors = </span><span class="s2">0</span><span class="s1">;</span>
+                <span class="s0">for </span><span class="s1">(</span><span class="s0">int </span><span class="s1">dr = -</span><span class="s2">1</span><span class="s1">; dr &lt;= </span><span class="s2">1</span><span class="s1">; dr++) {</span>
+                    <span class="s0">for </span><span class="s1">(</span><span class="s0">int </span><span class="s1">dc = -</span><span class="s2">1</span><span class="s1">; dc &lt;= </span><span class="s2">1</span><span class="s1">; dc++) {</span>
+                        <span class="s0">if </span><span class="s1">(dr == </span><span class="s2">0 </span><span class="s1">&amp;&amp; dc == </span><span class="s2">0</span><span class="s1">) </span><span class="s0">continue</span><span class="s1">;</span>
+                        <span class="s0">int </span><span class="s1">r = row + dr;</span>
+                        <span class="s0">int </span><span class="s1">c = col + dc;</span>
+                        <span class="s0">if </span><span class="s1">(gameBoard.isValidCoords(r, c) &amp;&amp; !gameBoard.isEmpty(r, c)) {</span>
+                            <span class="s1">neighbors++;</span>
+                            <span class="s0">if </span><span class="s1">(gameBoard.getCell(r, c) == mySign) {</span>
+                                <span class="s1">neighbors += </span><span class="s2">3</span><span class="s1">; </span><span class="s3">// Приоритет своим</span>
+                            <span class="s1">}</span>
+                        <span class="s1">}</span>
+                    <span class="s1">}</span>
+                <span class="s1">}</span>
+                <span class="s0">return </span><span class="s1">neighbors;</span>
+            <span class="s1">}</span>
+
+            <span class="s0">private int</span><span class="s1">[] findImmediateWinningMove(</span><span class="s0">int </span><span class="s1">player) {</span>
+                <span class="s0">for </span><span class="s1">(</span><span class="s0">int</span><span class="s1">[] move : getCandidateMoves()) {</span>
+                    <span class="s1">board.setCell(move[</span><span class="s2">0</span><span class="s1">], move[</span><span class="s2">1</span><span class="s1">], player);</span>
+                    <span class="s0">boolean </span><span class="s1">isWin = board.checkWin(move[</span><span class="s2">0</span><span class="s1">], move[</span><span class="s2">1</span><span class="s1">], player);</span>
+                    <span class="s1">board.setCell(move[</span><span class="s2">0</span><span class="s1">], move[</span><span class="s2">1</span><span class="s1">], </span><span class="s2">0</span><span class="s1">);</span>
+                    <span class="s0">if </span><span class="s1">(isWin) </span><span class="s0">return </span><span class="s1">move;</span>
+                <span class="s1">}</span>
+                <span class="s0">return null</span><span class="s1">;</span>
+            <span class="s1">}</span>
+        <span class="s1">}</span>
+    <span class="s1">}</span>
+
+    <span class="s0">public static void </span><span class="s1">main(String[] args) {</span>
+        <span class="s1">launch(args);</span>
+    <span class="s1">}</span>
+<span class="s1">}</span>
+</pre>
+</body>
+</html>
